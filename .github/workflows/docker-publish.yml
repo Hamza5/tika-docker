@@ -1,0 +1,60 @@
+name: Docker Image CI
+
+on:
+  push:
+    branches: [ "main", "master" ]
+  workflow_dispatch:
+    inputs:
+      tika_version:
+        description: 'Tika Version'
+        required: true
+        default: '3.2.3'
+
+env:
+  TIKA_VERSION: ${{ github.event.inputs.tika_version || '3.2.3' }}
+  IMAGE_NAME: ${{ secrets.DOCKERHUB_USERNAME }}/tika
+
+jobs:
+  build-and-push:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@v3
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Login to Docker Hub
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Build and push Minimal
+        uses: docker/build-push-action@v5
+        with:
+          context: .
+          file: minimal/Dockerfile
+          platforms: linux/amd64,linux/arm64,linux/arm/v7,linux/s390x
+          push: true
+          tags: |
+            ${{ env.IMAGE_NAME }}:latest
+            ${{ env.IMAGE_NAME }}:${{ env.TIKA_VERSION }}
+          build-args: |
+            TIKA_VERSION=${{ env.TIKA_VERSION }}
+
+      - name: Build and push Full
+        uses: docker/build-push-action@v5
+        with:
+          context: .
+          file: full/Dockerfile
+          platforms: linux/amd64,linux/arm64,linux/arm/v7,linux/s390x
+          push: true
+          tags: |
+            ${{ env.IMAGE_NAME }}:latest-full
+            ${{ env.IMAGE_NAME }}:${{ env.TIKA_VERSION }}-full
+          build-args: |
+            TIKA_VERSION=${{ env.TIKA_VERSION }}
